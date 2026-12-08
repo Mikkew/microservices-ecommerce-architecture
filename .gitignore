@@ -1,0 +1,114 @@
+# Basado en https://www.toptal.com/developers/gitignore/api/intellij,netbeans,java,eclipse,maven,gradle,visualstudiocode,osx
+# Único .gitignore del monorepo: los patrones sin "/" inicial aplican a todos los microservicios.
+
+##############################
+## Java
+##############################
+*.class
+*.jar
+*.war
+*.ear
+*.nar
+*.zip
+*.tar.gz
+*.rar
+.mtj.tmp/
+hs_err_pid*
+replay_pid*
+*.log
+
+##############################
+## Maven
+##############################
+target/
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+pom.xml.next
+pom.xml.bak
+release.properties
+dependency-reduced-pom.xml
+buildNumber.properties
+.mvn/timing.properties
+.mvn/wrapper/maven-wrapper.jar
+
+##############################
+## Gradle
+##############################
+.gradle
+build/
+bin/
+.gradletasknamecache
+gradle-app.setting
+!gradle-wrapper.jar
+!gradle-wrapper.properties
+!src/**/build/
+
+##############################
+## IntelliJ
+##############################
+# Los *.iml NO se ignoran a propósito
+.idea/
+.idea_modules/
+*.ipr
+*.iws
+out/
+
+##############################
+## Eclipse
+##############################
+.settings/
+tmp/
+.metadata
+.classpath
+.project
+*.tmp
+*.bak
+*.swp
+*~.nib
+local.properties
+.loadpath
+.factorypath
+.externalToolBuilders/
+*.launch
+.springBeans
+.sts4-cache
+
+##############################
+## NetBeans
+##############################
+nbproject/private/
+nbbuild/
+dist/
+nbdist/
+nbactions.xml
+nb-configuration.xml
+/.nb-gradle/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+##############################
+## Visual Studio Code
+##############################
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.history/
+*.vsix
+
+##############################
+## macOS
+##############################
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.DocumentRevisions-V100
+.fseventsd
+.Spotlight-V100
+.TemporaryItems
+.Trashes
+.VolumeIcon.icns
+.com.apple.timemachine.donotpresent
