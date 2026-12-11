@@ -1,0 +1,23 @@
+services:
+  inventory-service-db:
+    image: mysql:8.4
+    container_name: inventory-service-db
+    env_file:
+      - .env
+    ports:
+      - "3306:3306"
+    volumes:
+      - /opt/lab/inventory-service-mysql:/var/lib/mysql   # bind mount absoluto en el host
+      
+  inventory-service:
+    build:
+      context: ../..                         # raíz del proyecto
+      dockerfile: docs/deployment/Dockerfile # relativo al context
+    image: inventory-service:1.0.0
+    container_name: inventory-service
+    env_file:
+      - .env
+    ports:
+      - "8080:8080"
+    depends_on:
+      - inventory-service-db
