@@ -2,6 +2,13 @@
 # Único .gitignore del monorepo: los patrones sin "/" inicial aplican a todos los microservicios.
 
 ##############################
+## Secretos / variables de entorno
+##############################
+.env
+.env.*
+!.env.example
+
+##############################
 ## Java
 ##############################
 *.class

@@ -1,0 +1,25 @@
+services:
+  product-service-db:
+    image: mongo:7.0
+    container_name: product-service-db
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD}
+      MONGO_INITDB_DATABASE: ${MONGO_DB}
+    ports:
+      - "27017:27017"
+    volumes:
+      - /opt/lab/product-service-db:/data/db   # bind mount absoluto en el host
+
+  product-service:
+    build:
+      context: ../..                         # raíz del proyecto
+      dockerfile: docs/deployment/Dockerfile # relativo al context
+    image: product-service:1.0.0
+    container_name: product-service
+    environment:
+      SPRING_MONGODB_URI: mongodb://${MONGO_USER}:${MONGO_PASSWORD}@product-service-db:27017/${MONGO_DB}?authSource=admin
+    ports:
+      - "8080:8080"
+    depends_on:
+      - product-service-db
