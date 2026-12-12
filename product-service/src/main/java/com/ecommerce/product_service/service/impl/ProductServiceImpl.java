@@ -45,7 +45,7 @@ public class ProductServiceImpl implements ProductService {
 
 	@Override
 	public ProductResponse update(String id, ProductRequest request) {
-		final Product product = repository.findById(id)
+		Product product = repository.findById(id)
 				.orElseThrow(
 						() -> new ResourceNotFoundException("Producto", "id", id));
 		mapper.updateProductFromRequest(request, product);
