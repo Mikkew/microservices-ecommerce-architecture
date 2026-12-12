@@ -8,6 +8,6 @@ import lombok.Builder;
 public record OrderResponse(
 		Long id,
 	    String orderNumber,
-	    List<OrderLineItemsRequest> orderLineItemsDtoList
+	    List<OrderLineItemsRequest> orderLineItemsList
 ) {
 }

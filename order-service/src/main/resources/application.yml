@@ -5,9 +5,9 @@ spring:
     virtual:
        enabled: true
   datasource:
-    url: ${SPRING_DATASOURCE_URL}
-    username: ${SPRING_DATASOURCE_USERNAME}
-    password: ${SPRING_DATASOURCE_PASSWORD}
+    url: ${ORDER_DATASOURCE_URL}
+    username: ${ORDER_DATASOURCE_USERNAME}
+    password: ${ORDER_DATASOURCE_PASSWORD}
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:

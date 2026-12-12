@@ -44,7 +44,7 @@ public class OrderController {
 		return ResponseEntity.created(uri).body(response);
 	}
 	
-	@DeleteMapping
+	@DeleteMapping("/{id}")
 	public ResponseEntity<OrderResponse> deleteOrder(@PathVariable Long id) {
 		return ResponseEntity.accepted().body(service.deleteOrder(id));
 	}

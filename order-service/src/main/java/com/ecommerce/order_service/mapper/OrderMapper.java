@@ -15,7 +15,7 @@ public interface OrderMapper {
 
 	// 1. De Request a Entidad
     // Mapeamos explícitamente la lista porque los nombres no coinciden
-	@Mapping(source = "orderLineItemsDtoList", target = "orderLineItemsList")
+	@Mapping(source = "orderLineItemsList", target = "orderLineItemsList")
     Order toOrder(OrderRequest request);
 	
 	// Método auxiliar (MapStruct lo usa automáticamente para convertir cada ítem de la lista)
@@ -25,7 +25,7 @@ public interface OrderMapper {
 
     // 2. De Entidad a Response
     // Mapeamos explícitamente la lista de vuelta
-    @Mapping(source = "orderLineItemsList", target = "orderLineItemsDtoList")
+    @Mapping(source = "orderLineItemsList", target = "orderLineItemsList")
     OrderResponse toOrderResponse(Order order);
 
     // Método auxiliar para la respuesta

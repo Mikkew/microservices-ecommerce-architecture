@@ -46,7 +46,7 @@ public class OrderServiceImpl implements OrderService {
 		log.info("Colocando nueva orden...");
 		
 		 // Mapeo manual de items para asegurar la lista
-        final List<OrderLineItems> orderLineItems = request.orderLineItemsDtoList()
+        final List<OrderLineItems> orderLineItems = request.orderLineItemsList()
                 .stream()
                 .map(mapper::toOrderLineItems)
                 .toList();

@@ -8,7 +8,6 @@ import jakarta.validation.constraints.NotEmpty;
 public record OrderRequest(
 		
 		@NotEmpty(message = "La orden debe contener al menos un item")
-	    @Valid 
-	    List<OrderLineItemsRequest> orderLineItemsDtoList
+	    List<OrderLineItemsRequest> orderLineItemsList
 ) {
 }
