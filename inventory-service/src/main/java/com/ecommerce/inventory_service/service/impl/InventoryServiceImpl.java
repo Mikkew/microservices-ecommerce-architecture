@@ -85,4 +85,19 @@ public class InventoryServiceImpl implements InventoryService {
 		return mapper.toResponse(inventory);
 	}
 
+	@Override
+	@Transactional
+	public InventoryResponse reduceStock(String sku, Integer quantity) {
+		Inventory inventory = repository.findBySku(sku).orElseThrow(() -> new RuntimeException("Producto no encontrado: " + sku));
+		
+		if (inventory.getQuantity() < quantity) {
+			throw new RuntimeException("Stock insuficiente para: " + sku);
+		}
+		
+		inventory.setQuantity(inventory.getQuantity() - quantity);
+		inventory = repository.save(inventory);
+		
+		return mapper.toResponse(inventory);
+	}
+
 }

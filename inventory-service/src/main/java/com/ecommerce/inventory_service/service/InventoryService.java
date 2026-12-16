@@ -18,4 +18,6 @@ public interface InventoryService {
     InventoryResponse update(Long id, InventoryRequest request);
     
     InventoryResponse delete(Long id);
+    
+    InventoryResponse reduceStock(String sku, Integer quantity);
 }

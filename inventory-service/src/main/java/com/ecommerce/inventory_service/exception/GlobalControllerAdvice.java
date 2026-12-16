@@ -28,7 +28,7 @@ public class GlobalControllerAdvice {
 		problem.setProperty("Timestamp", Instant.now());
 
 		problem.setProperty("Resource", ex.getResourceName());
-		problem.setProperty("Field", ex.getFieldValue());
+		problem.setProperty("Field", ex.getFieldName());
 		problem.setProperty("Value", ex.getFieldValue());
 
 		return problem;

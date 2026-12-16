@@ -39,8 +39,8 @@ public class InventoryController {
 		return ResponseEntity.ok(service.getById(id));
 	}
 	
-	@GetMapping("/{sku}")
-	public ResponseEntity<Boolean> isInStock(@PathVariable("sku") String sku, @RequestParam ("quantity") Integer quantity) {
+	@GetMapping("/sku/{sku}")
+	public ResponseEntity<Boolean> isInStock(@PathVariable String sku, @RequestParam Integer quantity) {
 		return ResponseEntity.ok(service.isInStock(sku, quantity));
 	}
 	
@@ -54,6 +54,11 @@ public class InventoryController {
 	@PutMapping("/{id}")
 	public ResponseEntity<InventoryResponse> updateInventory(@PathVariable Long id, @Valid @RequestBody InventoryRequest request) {
 		return ResponseEntity.accepted().body(service.update(id, request));
+	}
+	
+	@PutMapping("/reduce/{sku}")
+	public ResponseEntity<InventoryResponse> reduceInventory(@PathVariable String sku, @RequestParam Integer quantity) {
+		return ResponseEntity.accepted().body(service.reduceStock(sku, quantity));
 	}
 	
 	@DeleteMapping("/{id}")

@@ -5,7 +5,9 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.reactive.function.client.WebClient;
 
+import com.ecommerce.order_service.dto.OrderLineItemsRequest;
 import com.ecommerce.order_service.dto.OrderRequest;
 import com.ecommerce.order_service.dto.OrderResponse;
 import com.ecommerce.order_service.exception.ResourceNotFoundException;
@@ -14,9 +16,11 @@ import com.ecommerce.order_service.model.Order;
 import com.ecommerce.order_service.model.OrderLineItems;
 import com.ecommerce.order_service.repository.OrderRepository;
 import com.ecommerce.order_service.service.OrderService;
+import com.ecommerce.order_service.service.client.InventoryClient;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import tools.jackson.databind.JsonNode;
 
 @Slf4j
 @Service
@@ -25,6 +29,8 @@ public class OrderServiceImpl implements OrderService {
 	
 	private final OrderRepository repository;
 	private final OrderMapper mapper;
+//	private final WebClient.Builder webClientBuilder;
+	private final InventoryClient inventoryClient;
 
 	@Override
 	@Transactional(readOnly = true)
@@ -44,6 +50,27 @@ public class OrderServiceImpl implements OrderService {
 	@Override
 	public OrderResponse placeOrder(OrderRequest request) {
 		log.info("Colocando nueva orden...");
+		
+		for(OrderLineItemsRequest item: request.orderLineItemsList()) {
+			String sku = item.sku();
+			Integer quantity = item.quantity();
+			
+			
+			try {
+//				JsonNode stock = webClientBuilder.build().put()
+//					.uri("http://localhost:8081/api/v1/inventory/reduce/" + sku, 
+//							uriBuilder -> uriBuilder.queryParam("quantity", quantity).build())
+//					.retrieve()
+//					.bodyToMono(JsonNode.class)
+//					.block();
+				JsonNode stock = inventoryClient.reduceStock(sku, quantity);
+				
+				log.info("El stock del sku {} es {}", sku, stock.path("quantity").asInt());
+			} catch(Exception ex) {
+				log.error("Error al reducir stock para el producto {}: {}", sku,  ex.getMessage() );
+				throw new IllegalArgumentException("No se pudo procesar la orden: Stock insuficiente o error de inventario");
+			}
+		}
 		
 		 // Mapeo manual de items para asegurar la lista
         final List<OrderLineItems> orderLineItems = request.orderLineItemsList()
