@@ -1,23 +1,5 @@
 spring:
   application:
     name: inventory-service
-  threads:
-    virtual:
-      enabled: true
-  datasource:
-    url: ${INVENTORY_DATASOURCE_URL}
-    username: ${INVENTORY_DATASOURCE_USERNAME}
-    password: ${INVENTORY_DATASOURCE_PASSWORD}
-    driver-class-name: com.mysql.cj.jdbc.Driver
-  jpa:
-    hibernate:
-      ddl-auto: update
-    show-sql: true
-    properties:
-      hibernate:
-        dialect: org.hibernate.dialect.MySQLDialect
-
-server:
-  port: 8081
-  servlet:
-    context-path: /api/v1
+  config:
+    import: "optional:configserver:http://localhost:8888"
