@@ -1,0 +1,124 @@
+# Levanta todos los microservicios y sus bases de datos.
+# Las variables se leen del .env de esta carpeta (plantilla: .env.example).
+# El Dockerfile y el Dockerfile.dockerignore de esta carpeta se reutilizan en todos.
+name: ecommerce
+
+services:
+  discovery-server:
+    build:
+      context: ../../discovery-server
+      dockerfile: ../docs/deployment/Dockerfile
+    image: discovery-server:1.0.0
+    container_name: discovery-server
+    env_file:
+      - .env
+    networks:
+      ecommerce_net:
+        ipv4_address: 10.50.0.2
+
+  product-service-db:
+    image: mongo:7.0
+    container_name: product-service-db
+    env_file:
+      - .env
+    networks:
+      ecommerce_net:
+        ipv4_address: 10.50.0.10
+    volumes:
+      - /opt/lab/product-service-db:/data/db   # bind mount absoluto en el host
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  product-service:
+    build:
+      context: ../../product-service
+      dockerfile: ../docs/deployment/Dockerfile # relativo al context
+    image: product-service:1.0.0
+    container_name: product-service
+    env_file:
+      - .env
+    networks:
+      ecommerce_net:
+        ipv4_address: 10.50.0.11
+    depends_on:
+      product-service-db:
+        condition: service_healthy
+
+  inventory-service-db:
+    image: mysql:8.4
+    container_name: inventory-service-db
+    env_file:
+      - .env
+    networks:
+      ecommerce_net:
+        ipv4_address: 10.50.0.20
+    volumes:
+      - /opt/lab/inventory-service-mysql:/var/lib/mysql   # bind mount absoluto en el host
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  inventory-service:
+    build:
+      context: ../../inventory-service
+      dockerfile: ../docs/deployment/Dockerfile
+    image: inventory-service:1.0.0
+    container_name: inventory-service
+    env_file:
+      - .env
+    networks:
+      ecommerce_net:
+        ipv4_address: 10.50.0.21
+    depends_on:
+      inventory-service-db:
+        condition: service_healthy
+
+  order-service-db:
+    image: postgres:17
+    container_name: order-service-db
+    env_file:
+      - .env
+    networks:
+      ecommerce_net:
+        ipv4_address: 10.50.0.30
+    volumes:
+      - /opt/lab/order-service-db:/var/lib/postgresql/data   # bind mount absoluto en el host
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  order-service:
+    build:
+      context: ../../order-service
+      dockerfile: ../docs/deployment/Dockerfile
+    image: order-service:1.0.0
+    container_name: order-service
+    env_file:
+      - .env
+    networks:
+      ecommerce_net:
+        ipv4_address: 10.50.0.31
+    depends_on:
+      order-service-db:
+        condition: service_healthy
+
+networks:
+  ecommerce_net:
+    name: ecommerce_net
+    driver: bridge  # o overlay para swarm
+    ipam:
+      driver: default
+      config:
+        - subnet: 10.50.0.0/24
+          ip_range: 10.50.0.0/24
+          gateway: 10.50.0.1
