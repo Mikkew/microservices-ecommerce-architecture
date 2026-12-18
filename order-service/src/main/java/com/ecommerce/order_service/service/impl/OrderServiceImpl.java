@@ -3,6 +3,8 @@ package com.ecommerce.order_service.service.impl;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 //import org.springframework.web.reactive.function.client.WebClient;
@@ -25,12 +27,16 @@ import tools.jackson.databind.JsonNode;
 @Slf4j
 @Service
 @RequiredArgsConstructor
+@RefreshScope
 public class OrderServiceImpl implements OrderService {
 	
 	private final OrderRepository repository;
 	private final OrderMapper mapper;
 //	private final WebClient.Builder webClientBuilder;
 	private final InventoryClient inventoryClient;
+	
+	@Value("${order.enabled:true}")
+	private boolean ordersEnabled;
 
 	@Override
 	@Transactional(readOnly = true)
@@ -49,6 +55,11 @@ public class OrderServiceImpl implements OrderService {
 
 	@Override
 	public OrderResponse placeOrder(OrderRequest request) {
+		if(!ordersEnabled) {
+			log.warn("Pedido rechazado: Servicio deshabilidado por configuración.");
+			throw new RuntimeException("El servicio de pedidos está actualmente en mantenimiento. Intente más tarde");
+		}
+		
 		log.info("Colocando nueva orden...");
 		
 		for(OrderLineItemsRequest item: request.orderLineItemsList()) {

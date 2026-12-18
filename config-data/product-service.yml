@@ -1,0 +1,29 @@
+spring:
+  threads:
+    virtual:
+      enabled: true
+  mongodb:
+    host: ${MONGO_HOST}
+    port: ${MONGO_PORT}
+    database: ${MONGO_DATABASE}
+    username: ${MONGO_USERNAME}
+    password: ${MONGO_PASSWORD}
+    authentication-database: ${MONGO_AUTH_DB}
+  web:
+    error:
+      include-message: always
+      include-stacktrace: never
+
+app:
+  maintenance:
+    message: "Sistema Operativo - Versión 1.0.0"
+  management:
+    endpoints:
+      web:
+        exposure:
+          include: "refresh,health"
+
+server:
+  port: 8080
+  servlet:
+    context-path: /api/v1

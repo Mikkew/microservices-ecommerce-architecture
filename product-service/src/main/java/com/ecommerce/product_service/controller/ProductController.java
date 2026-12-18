@@ -3,8 +3,13 @@ package com.ecommerce.product_service.controller;
 import com.ecommerce.product_service.dto.ProductRequest;
 import com.ecommerce.product_service.dto.ProductResponse;
 import com.ecommerce.product_service.service.ProductService;
+
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder;
@@ -15,12 +20,17 @@ import java.util.List;
 @RestController
 @RequestMapping("/product")
 @RequiredArgsConstructor
+@RefreshScope
 public class ProductController {
 
     private final ProductService service;
+    
+    @Value("${app.maintenance.message: Sistema Operativo}")
+    private String maintenanceMessage;
 
     @GetMapping
-    public ResponseEntity<List<ProductResponse>> getAllProducts() {
+    public ResponseEntity<List<ProductResponse>> getAllProducts(HttpServletResponse response) {
+    	response.addHeader("X-Maintenance-Message", maintenanceMessage);
         return ResponseEntity.ok(service.getAllProducts());
     }
 

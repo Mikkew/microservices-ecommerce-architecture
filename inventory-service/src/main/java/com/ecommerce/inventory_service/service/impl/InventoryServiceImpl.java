@@ -2,6 +2,7 @@ package com.ecommerce.inventory_service.service.impl;
 
 import java.util.List;
 
+import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,10 +20,13 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Service
 @RequiredArgsConstructor
+@RefreshScope
 public class InventoryServiceImpl implements InventoryService {
 	
 	private final InventoryRepository repository;
 	private final InventoryMapper mapper;
+	
+	private boolean allowBackorders;
 
 	@Override
 	@Transactional(readOnly = true)
@@ -43,6 +47,11 @@ public class InventoryServiceImpl implements InventoryService {
 	@Override
 	@Transactional(readOnly = true)
 	public boolean isInStock(String sku, Integer quantity) {
+		if (allowBackorders) {
+			log.warn("MODO BACKORDER ACTIVO: Autorizando stock para SKU: {}", sku);
+			return true;
+		}
+		
 		return repository.findBySku(sku)
 				.map(inventory -> inventory.getQuantity() >= quantity)
 				.orElse(false);
