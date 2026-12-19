@@ -16,6 +16,11 @@ spring:
         format_sql: true
         dialect: org.hibernate.dialect.PostgreSQLDialect
 
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL}
+
 order:
   enabled: false
 
