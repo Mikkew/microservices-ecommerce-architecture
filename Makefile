@@ -2,6 +2,14 @@ COMPOSE := docker compose -f docs/deployment/docker-compose.yml
 
 SERVICES := product inventory order
 
+# Ejecucion local: aplicaciones en el host (mvnw) y bases de datos en Docker
+ENV_FILE   := docs/deployment/.env
+EUREKA_URL ?= http://localhost:8761/eureka/
+# Carga el .env en la shell de la receta
+load_env = test -f $(ENV_FILE) || { echo "Falta $(ENV_FILE); copialo de $(ENV_FILE).example"; exit 1; }; set -a; . ./$(ENV_FILE); set +a
+# Arranca el proyecto de la carpeta indicada
+mvn_run = cd $(1) && ./mvnw spring-boot:run
+
 # Carpeta del host con los volumenes (debe coincidir con docker-compose.yml)
 LAB_DIR := /opt/lab
 DATA_product   := product-service-db
@@ -37,10 +45,18 @@ DANGER := "  $(RED)%-24s$(RESET) %s\n"
 
 .PHONY: help up down destroy build ps logs \
 	$(foreach s,$(SERVICES),up-$(s) db-$(s) app-$(s) down-$(s) down-db-$(s) down-app-$(s) logs-$(s) clean-$(s)) \
-	up-discovery down-discovery logs-discovery
+	up-discovery down-discovery logs-discovery \
+	db run-config run-discovery run-gateway $(SERVICES:%=run-%)
 
 help:
-	@printf $(TITLE) "Todo el entorno:"
+	@printf $(TITLE) "Ejecucion local (cada run-* en su terminal, en este orden):"
+	@printf $(ROW) "make db" "Levanta las tres bases de datos"
+	@printf $(ROW) "make run-config" "Config server (requiere variables CONFIG_GIT_*)"
+	@printf $(ROW) "make run-discovery" "Discovery server"
+	@printf $(ROW) "make run-<s>" "Servicio de negocio (<s> = $(SERVICES))"
+	@printf $(ROW) "make run-gateway" "API gateway"
+	@echo ""
+	@printf $(TITLE) "Todo el entorno en Docker (sin config-server ni gateway):"
 	@printf $(ROW) "make up" "Despliega todos los servicios y bases de datos"
 	@printf $(ROW) "make down" "Elimina contenedores y red (conserva los datos)"
 	@printf $(DANGER) "make destroy" "Elimina contenedores, red, imagenes y carpetas de datos"
@@ -115,3 +131,30 @@ down-discovery:
 
 logs-discovery:
 	$(COMPOSE) logs -f discovery-server
+
+db:
+	$(COMPOSE) up -d $(SERVICES:%=%-service-db)
+
+# Las variables CONFIG_GIT_* pueden venir de la shell o del .env
+run-config:
+	@if [ -f $(ENV_FILE) ]; then set -a; . ./$(ENV_FILE); set +a; fi; \
+	for v in CONFIG_GIT_URI CONFIG_GIT_LABEL CONFIG_GIT_USERNAME CONFIG_GIT_TOKEN; do \
+		printenv $$v >/dev/null || { echo "Falta la variable $$v"; exit 1; }; \
+	done; \
+	$(call mvn_run,config-server)
+
+run-discovery:
+	$(call mvn_run,discovery-server)
+
+run-gateway:
+	$(call mvn_run,api-gateway)
+
+# Las bases de datos se alcanzan por la IP fija de cada contenedor
+run-product: DB_ENV = MONGO_HOST=10.50.0.10
+run-inventory: DB_ENV = INVENTORY_DATASOURCE_URL="jdbc:mysql://10.50.0.20:3306/$$MYSQL_DATABASE"
+run-order: DB_ENV = ORDER_DATASOURCE_URL="jdbc:postgresql://10.50.0.30:5432/$$POSTGRES_DB"
+
+$(SERVICES:%=run-%): run-%:
+	@$(load_env); \
+	export $(DB_ENV) EUREKA_URL="$(EUREKA_URL)"; \
+	$(call mvn_run,$*-service)
