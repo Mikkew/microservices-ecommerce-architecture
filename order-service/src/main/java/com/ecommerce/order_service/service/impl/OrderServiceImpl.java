@@ -55,10 +55,10 @@ public class OrderServiceImpl implements OrderService {
 
 	@Override
 	public OrderResponse placeOrder(OrderRequest request) {
-		if(!ordersEnabled) {
-			log.warn("Pedido rechazado: Servicio deshabilidado por configuración.");
-			throw new RuntimeException("El servicio de pedidos está actualmente en mantenimiento. Intente más tarde");
-		}
+//		if(!ordersEnabled) {
+//			log.warn("Pedido rechazado: Servicio deshabilidado por configuración.");
+//			throw new RuntimeException("El servicio de pedidos está actualmente en mantenimiento. Intente más tarde");
+//		}
 		
 		log.info("Colocando nueva orden...");
 		
