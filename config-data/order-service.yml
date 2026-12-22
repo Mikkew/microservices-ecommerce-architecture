@@ -20,6 +20,8 @@ eureka:
   client:
     service-url:
       defaultZone: ${EUREKA_URL}
+  instance:
+    instance-id: ${spring.application.name}:${random.uuid}
 
 order:
   enabled: false
