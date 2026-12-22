@@ -119,3 +119,8 @@ nb-configuration.xml
 .Trashes
 .VolumeIcon.icns
 .com.apple.timemachine.donotpresent
+
+##############################
+## SonarLint
+##############################
+.sonarlint/

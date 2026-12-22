@@ -19,6 +19,7 @@ import com.ecommerce.inventory_service.dto.InventoryRequest;
 import com.ecommerce.inventory_service.dto.InventoryResponse;
 import com.ecommerce.inventory_service.service.InventoryService;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
@@ -30,7 +31,8 @@ public class InventoryController {
 	private final InventoryService service;
 
 	@GetMapping
-	public ResponseEntity<List<InventoryResponse>> getAllInventories() {
+	public ResponseEntity<List<InventoryResponse>> getAllInventories(HttpServletRequest request) {
+		System.out.println("✅ Peticion atendida desde el puerto: " + request.getServerPort());
 		return ResponseEntity.ok(service.getAllInventory());
 	}
 	
