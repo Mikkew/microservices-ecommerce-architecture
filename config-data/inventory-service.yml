@@ -23,7 +23,7 @@ eureka:
     instance-id: ${spring.application.name}:${random.uuid}
 
 inventory:
-  allow-backorders: true
+  allow-backorders: false
 
 management:
   endpoints:
