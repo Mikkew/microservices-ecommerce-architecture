@@ -1,3 +1,6 @@
+server:
+  port: 9000
+
 eureka:
   client:
     service-url:
@@ -8,9 +11,45 @@ eureka:
 spring:
   security:
     oauth2:
+      # 1. Configuración de CLIENTE (Necesaria para TokenRelay)
+      client:
+        provider:
+          keycloak:
+            issuer-uri: ${SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_ISSUER_URI:http://localhost:8181/realms/ecommerce-realm}
+        registration:
+          api-gateway-client:
+            provider: keycloak
+            client-id: api-gateway-client
+            client-secret: ${SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_API_GATEWAY_CLIENT_CLIENT_SECRET}
+            authorization-grant-type: authorization_code
+            redirect-uri: "{baseUrl}/login/oauth2/code/keycloak"
+            scope: openid
+       # 2. Configuración de SERVIDOR (Necesaria para validar entrada)      
       resourceserver:
         jwt:
-          issuer-uri: ${SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI:http://localhost:8080/realms/ecommerce-realm}
+          issuer-uri: ${SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI:http://localhost:8181/realms/ecommerce-realm}
+  
+  cloud:
+    gateway:
+      # 3. Filtro Global: Pasa el token a TODOS los microservicios
+      default-filters:
+        - TokenRelay
+      
+      routes:
+        # Ruta a Microservicio de Productos
+        - id: product-service
+          uri: lb://product-service
+          predicates:
+            - Path=/api/v1/product/**
+        
+        # Ruta a Microservicio de Órdenes
+        - id: order-service
+          uri: lb://order-service
+          predicates:
+            - Path=/api/v1/order/**
 
-server:
-  port: 9000
+        # Ruta a Microservicio de Inventario
+        - id: inventory-service
+          uri: lb://inventory-service
+          predicates:
+            - Path=/api/v1/inventory/**
