@@ -55,10 +55,11 @@ DANGER := "  $(RED)%-24s$(RESET) %s\n"
 help:
 	@printf $(TITLE) "Ejecucion local (cada run-* en su terminal, en este orden):"
 	@printf $(ROW) "make db" "Levanta las tres bases de datos"
+	@printf $(ROW) "make up-keycloak" "Levanta Keycloak (antes de run-order y run-gateway)"
 	@printf $(ROW) "make run-config" "Config server (requiere variables CONFIG_GIT_*)"
 	@printf $(ROW) "make run-discovery" "Discovery server"
 	@printf $(ROW) "make run-<s>" "Servicio de negocio (<s> = $(SERVICES))"
-	@printf $(ROW) "make run-gateway" "API gateway"
+	@printf $(ROW) "make run-gateway" "API gateway (requiere el client secret de Keycloak)"
 	@echo ""
 	@printf $(TITLE) "Todo el entorno en Docker (sin config-server ni gateway):"
 	@printf $(ROW) "make up" "Despliega todos los servicios y bases de datos"
@@ -171,7 +172,12 @@ run-config:
 run-discovery:
 	$(call mvn_run,discovery-server)
 
+# El client secret de Keycloak puede venir de la shell o del .env
+GATEWAY_SECRET := SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_API_GATEWAY_CLIENT_CLIENT_SECRET
+
 run-gateway:
+	@if [ -f $(ENV_FILE) ]; then set -a; . ./$(ENV_FILE); set +a; fi; \
+	printenv $(GATEWAY_SECRET) >/dev/null || { echo "Falta la variable $(GATEWAY_SECRET)"; exit 1; }; \
 	$(call mvn_run,api-gateway)
 
 # Las bases de datos se alcanzan por la IP fija de cada contenedor
