@@ -45,6 +45,14 @@ public class OrderServiceImpl implements OrderService {
 				.map(mapper::toOrderResponse)
 				.toList();
 	}
+	
+	@Override
+	@Transactional(readOnly = true)
+	public List<OrderResponse> getOrdersByUserId(String userId) {
+		return repository.findByUserId(userId).stream()
+				.map(mapper::toOrderResponse)
+				.toList();
+	}
 
 	@Override
 	@Transactional(readOnly = true)
@@ -54,11 +62,11 @@ public class OrderServiceImpl implements OrderService {
 	}
 
 	@Override
-	public OrderResponse placeOrder(OrderRequest request) {
-//		if(!ordersEnabled) {
-//			log.warn("Pedido rechazado: Servicio deshabilidado por configuración.");
-//			throw new RuntimeException("El servicio de pedidos está actualmente en mantenimiento. Intente más tarde");
-//		}
+	public OrderResponse placeOrder(OrderRequest request, String userId) {
+		if(!ordersEnabled) {
+			log.warn("Pedido rechazado: Servicio deshabilidado por configuración.");
+			throw new RuntimeException("El servicio de pedidos está actualmente en mantenimiento. Intente más tarde");
+		}
 		
 		log.info("Colocando nueva orden...");
 		
@@ -92,6 +100,7 @@ public class OrderServiceImpl implements OrderService {
         final Order order = Order.builder()
         		.orderNumber(UUID.randomUUID().toString())
         		.orderLineItemsList(orderLineItems)
+        		.userId(userId)
         		.build();
         
         // Guardamos y capturamos la entidad persistida

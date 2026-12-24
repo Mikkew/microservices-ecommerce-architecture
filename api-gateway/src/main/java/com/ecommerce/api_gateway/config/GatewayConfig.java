@@ -22,4 +22,6 @@ public class GatewayConfig {
 						.uri("lb://INVENTORY-SERVICE"))
 				.build();
 	}
+	
+	
 }

@@ -2,12 +2,23 @@ COMPOSE := docker compose -f docs/deployment/docker-compose.yml
 
 SERVICES := product inventory order
 
+# Ejecucion local: aplicaciones en el host (mvnw) y bases de datos en Docker
+ENV_FILE   := docs/deployment/.env
+EUREKA_URL ?= http://localhost:8761/eureka/
+# Carga el .env en la shell de la receta
+load_env = test -f $(ENV_FILE) || { echo "Falta $(ENV_FILE); copialo de $(ENV_FILE).example"; exit 1; }; set -a; . ./$(ENV_FILE); set +a
+# Arranca el proyecto de la carpeta indicada
+mvn_run = cd $(1) && ./mvnw spring-boot:run
+
 # Carpeta del host con los volumenes (debe coincidir con docker-compose.yml)
 LAB_DIR := /opt/lab
 DATA_product   := product-service-db
 # inventory-service-mysql; si no existe, inventory-service-db
 DATA_inventory := $(if $(wildcard $(LAB_DIR)/inventory-service-mysql),inventory-service-mysql,inventory-service-db)
 DATA_order     := order-service-db
+DATA_keycloak  := keycloak/postgres
+# Volumen con nombre de Keycloak (<proyecto>_<volumen> segun docker-compose.yml)
+KC_VOLUME      := ecommerce_keycloak-data
 
 # Borra carpetas de LAB_DIR desde un contenedor: pertenecen a root y asi no se necesita sudo
 wipe = docker run --rm -v $(LAB_DIR):/lab alpine:3 rm -rf $(addprefix /lab/,$(1))
@@ -37,19 +48,35 @@ DANGER := "  $(RED)%-24s$(RESET) %s\n"
 
 .PHONY: help up down destroy build ps logs \
 	$(foreach s,$(SERVICES),up-$(s) db-$(s) app-$(s) down-$(s) down-db-$(s) down-app-$(s) logs-$(s) clean-$(s)) \
-	up-discovery down-discovery logs-discovery
+	up-discovery down-discovery logs-discovery \
+	up-keycloak down-keycloak logs-keycloak clean-keycloak \
+	db run-config run-discovery run-gateway $(SERVICES:%=run-%)
 
 help:
-	@printf $(TITLE) "Todo el entorno:"
+	@printf $(TITLE) "Ejecucion local (cada run-* en su terminal, en este orden):"
+	@printf $(ROW) "make db" "Levanta las tres bases de datos"
+	@printf $(ROW) "make up-keycloak" "Levanta Keycloak (antes de run-order y run-gateway)"
+	@printf $(ROW) "make run-config" "Config server (requiere variables CONFIG_GIT_*)"
+	@printf $(ROW) "make run-discovery" "Discovery server"
+	@printf $(ROW) "make run-<s>" "Servicio de negocio (<s> = $(SERVICES))"
+	@printf $(ROW) "make run-gateway" "API gateway (requiere el client secret de Keycloak)"
+	@echo ""
+	@printf $(TITLE) "Todo el entorno en Docker (sin config-server ni gateway):"
 	@printf $(ROW) "make up" "Despliega todos los servicios y bases de datos"
 	@printf $(ROW) "make down" "Elimina contenedores y red (conserva los datos)"
-	@printf $(DANGER) "make destroy" "Elimina contenedores, red, imagenes y carpetas de datos"
+	@printf $(DANGER) "make destroy" "Elimina contenedores, red, imagenes, volumenes y datos"
 	@printf $(ROW) "make build | ps | logs" "Construye imagenes, lista contenedores o sigue los logs"
 	@echo ""
 	@printf $(TITLE) "Discovery server (Eureka):"
 	@printf $(ROW) "make up-discovery" "Levanta el discovery server"
 	@printf $(ROW) "make down-discovery" "Elimina el discovery server"
 	@printf $(ROW) "make logs-discovery" "Sigue sus logs"
+	@echo ""
+	@printf $(TITLE) "Keycloak (consola en http://localhost:8181):"
+	@printf $(ROW) "make up-keycloak" "Levanta Keycloak y su base de datos"
+	@printf $(ROW) "make down-keycloak" "Elimina ambos (conserva los datos)"
+	@printf $(ROW) "make logs-keycloak" "Sigue sus logs"
+	@printf $(DANGER) "make clean-keycloak" "Elimina ambos, su volumen y su carpeta de datos"
 	@echo ""
 	@printf $(TITLE) "Por servicio (<s> = $(SERVICES)):"
 	@printf $(ROW) "make up-<s>" "Base de datos y contenedor"
@@ -68,9 +95,9 @@ down:
 	$(COMPOSE) down --remove-orphans
 
 destroy:
-	$(call confirm,$(foreach s,$(SERVICES),$(LAB_DIR)/$(DATA_$(s))))
-	$(COMPOSE) down --remove-orphans --rmi local
-	$(call wipe,$(foreach s,$(SERVICES),$(DATA_$(s))))
+	$(call confirm,$(foreach s,$(SERVICES) keycloak,$(LAB_DIR)/$(DATA_$(s))))
+	$(COMPOSE) down --remove-orphans --rmi local --volumes
+	$(call wipe,$(foreach s,$(SERVICES) keycloak,$(DATA_$(s))))
 
 build:
 	$(COMPOSE) build
@@ -115,3 +142,50 @@ down-discovery:
 
 logs-discovery:
 	$(COMPOSE) logs -f discovery-server
+
+up-keycloak:
+	$(COMPOSE) up -d keycloak
+
+down-keycloak:
+	$(COMPOSE) rm -sf keycloak postgres-kc
+
+logs-keycloak:
+	$(COMPOSE) logs -f keycloak postgres-kc
+
+clean-keycloak:
+	$(call confirm,$(LAB_DIR)/$(DATA_keycloak) y el volumen $(KC_VOLUME))
+	$(COMPOSE) rm -sf keycloak postgres-kc
+	docker volume rm -f $(KC_VOLUME)
+	$(call wipe,$(DATA_keycloak))
+
+db:
+	$(COMPOSE) up -d $(SERVICES:%=%-service-db)
+
+# Las variables CONFIG_GIT_* pueden venir de la shell o del .env
+run-config:
+	@if [ -f $(ENV_FILE) ]; then set -a; . ./$(ENV_FILE); set +a; fi; \
+	for v in CONFIG_GIT_URI CONFIG_GIT_LABEL CONFIG_GIT_USERNAME CONFIG_GIT_TOKEN; do \
+		printenv $$v >/dev/null || { echo "Falta la variable $$v"; exit 1; }; \
+	done; \
+	$(call mvn_run,config-server)
+
+run-discovery:
+	$(call mvn_run,discovery-server)
+
+# El client secret de Keycloak puede venir de la shell o del .env
+GATEWAY_SECRET := SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_API_GATEWAY_CLIENT_CLIENT_SECRET
+
+run-gateway:
+	@if [ -f $(ENV_FILE) ]; then set -a; . ./$(ENV_FILE); set +a; fi; \
+	printenv $(GATEWAY_SECRET) >/dev/null || { echo "Falta la variable $(GATEWAY_SECRET)"; exit 1; }; \
+	$(call mvn_run,api-gateway)
+
+# Las bases de datos se alcanzan por la IP fija de cada contenedor
+run-product: DB_ENV = MONGO_HOST=10.50.0.10
+run-inventory: DB_ENV = INVENTORY_DATASOURCE_URL="jdbc:mysql://10.50.0.20:3306/$$MYSQL_DATABASE"
+run-order: DB_ENV = ORDER_DATASOURCE_URL="jdbc:postgresql://10.50.0.30:5432/$$POSTGRES_DB"
+
+$(SERVICES:%=run-%): run-%:
+	@$(load_env); \
+	export $(DB_ENV) EUREKA_URL="$(EUREKA_URL)"; \
+	$(call mvn_run,$*-service)

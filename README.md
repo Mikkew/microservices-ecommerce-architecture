@@ -1,26 +1,36 @@
 # E-commerce con microservicios
 
-Proyecto de arquitectura de microservicios para un e-commerce, con Java 21 y Spring Boot 4.2. Cada servicio tiene su propia base de datos.
+Proyecto de arquitectura de microservicios para un e-commerce, con Java 21 y Spring Boot 4.2. Cada servicio de negocio tiene su propia base de datos, y Keycloak se encarga de la autenticación.
 
 ## Servicios
 
-| Servicio | Base de datos | Estado |
-|---|---|---|
-| `product-service` | MongoDB 7.0 | CRUD de productos |
-| `inventory-service` | MySQL 8.4 | Inventario por SKU |
-| `order-service` | PostgreSQL 17 | Órdenes de compra |
-| `discovery-server` | — | Servidor Eureka; los servicios aún no se registran en él |
-| `notification-service` | — | Solo el proyecto base |
+| Servicio | Puerto | Base de datos | Función |
+|---|---|---|---|
+| `api-gateway` | 9000 | — | Punto de entrada a product, order e inventory |
+| `keycloak` | 8181 | PostgreSQL 17 | Usuarios, roles y emisión de tokens JWT |
+| `discovery-server` | 8761 | — | Registro de servicios (Eureka) |
+| `config-server` | 8888 | — | Configuración centralizada desde Git (`config-data/`) |
+| `product-service` | aleatorio | MongoDB 7.0 | CRUD de productos |
+| `inventory-service` | aleatorio | MySQL 8.4 | Inventario por SKU |
+| `order-service` | aleatorio | PostgreSQL 17 | Órdenes de compra |
+| `notification-service` | — | — | Solo el proyecto base |
+
+`product-service`, `inventory-service` y `order-service` se registran en Eureka. El gateway usa ese registro para repartir las peticiones, y `order-service` hace lo mismo al llamar a `inventory-service` para descontar stock.
+
+Su puerto es `${SERVER_PORT:0}`: aleatorio en local, lo que permite levantar varias instancias del mismo servicio, y fijo en el compose (product 8080, inventory 8081, order 8082).
 
 ## Requisitos
 
 - Docker con Docker Compose y BuildKit
 - GNU Make
 - Linux, para acceder desde el host a las IPs de los contenedores
+- Java 21, para la ejecución local
 
-No hace falta instalar Java ni Maven para desplegar: la compilación ocurre dentro de Docker.
+El despliegue con Docker no necesita Java ni Maven: la compilación ocurre dentro de la imagen.
 
-## Puesta en marcha
+## Ejecución local
+
+Las bases de datos corren en Docker y las aplicaciones en el host. Es la forma de usar el sistema completo, porque el compose conjunto todavía no incluye `config-server` ni `api-gateway`.
 
 1. Crea el archivo de variables y cambia las contraseñas:
 
@@ -30,28 +40,92 @@ No hace falta instalar Java ni Maven para desplegar: la compilación ocurre dent
 
    Si `.env` ya existe, no lo sobrescribas. Git lo ignora.
 
-2. Despliega todo:
+2. Levanta las bases de datos y Keycloak:
 
    ```bash
-   make up
+   make db
+   make up-keycloak
    ```
 
-3. Comprueba el estado:
+   La primera vez, [configura Keycloak](#configurar-keycloak) y copia el client secret en `.env`.
+
+3. `config-server` lee `config-data/` desde un repositorio Git. Define estas variables en la terminal o en `.env`:
 
    ```bash
-   make ps
+   export CONFIG_GIT_URI=<url-https-del-repositorio>
+   export CONFIG_GIT_LABEL=main
+   export CONFIG_GIT_USERNAME=<usuario>
+   export CONFIG_GIT_TOKEN=<token>
    ```
+
+4. Arranca las aplicaciones en este orden, cada una en su propia terminal:
+
+   ```bash
+   make run-config
+   make run-discovery
+   make run-product
+   make run-inventory
+   make run-order
+   make run-gateway
+   ```
+
+El panel de Eureka está en `http://localhost:8761`.
+
+## Seguridad
+
+El gateway valida el token JWT de Keycloak y aplica las reglas según los roles de realm (`realm_access.roles`):
+
+| Ruta (bajo `/api/v1`) | Método | Acceso |
+|---|---|---|
+| `/product/**`, `/inventory/**` | `GET` | Público |
+| `/product/**`, `/inventory/**` | Resto | `ADMIN` |
+| `/order/**` | `GET` | `ADMIN` o `USER` |
+| `/order/**` | `POST` | `USER` |
+| `/order/**` | `PUT`, `DELETE` | `ADMIN` |
+
+`order-service` además valida el token por su cuenta y guarda en cada orden el usuario que la creó. Al listar, `ADMIN` ve todas las órdenes y el resto solo las suyas.
+
+`product-service` e `inventory-service` no validan tokens: quien llegue a ellos sin pasar por el gateway no necesita autenticarse.
+
+### Configurar Keycloak
+
+En `http://localhost:8181` (usuario `admin`, contraseña `admin`, solo para desarrollo):
+
+1. Crea el realm `ecommerce-realm`.
+2. Crea los roles de realm `ADMIN` y `USER`, en mayúsculas.
+3. Crea el cliente `api-gateway-client` con **Client authentication** activado y, para pedir tokens con `curl`, **Direct access grants**. Como URI de redirección usa `http://localhost:9000/login/oauth2/code/keycloak`.
+4. Copia el secret de la pestaña **Credentials** a `SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_API_GATEWAY_CLIENT_CLIENT_SECRET` en `docs/deployment/.env`.
+5. Crea los usuarios, con su contraseña, y asígnales un rol.
+
+### Obtener un token
+
+```bash
+TOKEN=$(curl -s http://localhost:8181/realms/ecommerce-realm/protocol/openid-connect/token \
+  -d grant_type=password -d scope=openid \
+  -d client_id=api-gateway-client -d client_secret=<secret> \
+  -d username=<usuario> -d password=<contraseña> | jq -r .access_token)
+```
+
+## Despliegue con Docker
+
+El compose conjunto levanta `discovery-server`, Keycloak, los tres servicios de negocio y sus bases de datos. Lee antes [Problemas conocidos](#problemas-conocidos): así como está, los servicios de negocio no reciben su configuración.
+
+```bash
+make up
+make ps
+```
 
 ## Red y direcciones
 
-El compose no publica puertos en `localhost`. Cada contenedor tiene una IP fija en la red `ecommerce_net` (`10.50.0.0/24`).
+Solo Keycloak (`8181`) y su base de datos (`5433`) publican puertos en `localhost`. Cada contenedor tiene una IP fija en la red `ecommerce_net` (`10.50.0.0/24`).
 
-| Servicio | API | Base de datos |
+| Servicio | Contenedor | Base de datos |
 |---|---|---|
-| product | `http://10.50.0.11:8080/api/v1/product` | `10.50.0.10:27017` |
-| inventory | `http://10.50.0.21:8081/api/v1/inventory` | `10.50.0.20:3306` |
-| order | `http://10.50.0.31:8082/api/v1/order` | `10.50.0.30:5432` |
-| discovery (panel Eureka) | `http://10.50.0.40:8761` | — |
+| product | `10.50.0.11` | `10.50.0.10:27017` |
+| inventory | `10.50.0.21` | `10.50.0.20:3306` |
+| order | `10.50.0.31` | `10.50.0.30:5432` |
+| discovery (panel Eureka) | `http://10.50.0.2:8761` | — |
+| keycloak | `10.50.0.40:8080` | `10.50.0.41:5432` |
 
 ## Comandos
 
@@ -61,7 +135,7 @@ El compose no publica puertos en `localhost`. Cada contenedor tiene una IP fija 
 |---|---|
 | `make up` | Despliega todos los servicios y bases de datos |
 | `make down` | Elimina contenedores y red, conserva los datos |
-| `make destroy` | Elimina contenedores, red, imágenes y carpetas de datos |
+| `make destroy` | Elimina contenedores, red, imágenes, volúmenes y carpetas de datos |
 | `make build` / `make ps` / `make logs` | Construye, lista o muestra logs |
 | `make up-<s>` | Despliega la base de datos y la aplicación |
 | `make db-<s>` | Despliega solo la base de datos |
@@ -73,11 +147,13 @@ El compose no publica puertos en `localhost`. Cada contenedor tiene una IP fija 
 
 El servidor Eureka se gestiona con `make up-discovery`, `make down-discovery` y `make logs-discovery`.
 
-`destroy` y `clean-<s>` piden confirmación; con `CONFIRM=1` se omite.
+Keycloak se gestiona con `make up-keycloak`, `make down-keycloak`, `make logs-keycloak` y `make clean-keycloak`; este último borra sus datos.
+
+`destroy`, `clean-<s>` y `clean-keycloak` piden confirmación; con `CONFIRM=1` se omite.
 
 ## API
 
-Todas las rutas parten de las direcciones de la tabla anterior.
+En ejecución local, todas las rutas se consumen a través del gateway, en `http://localhost:9000/api/v1`.
 
 | Servicio | Método y ruta | Acción |
 |---|---|---|
@@ -85,23 +161,46 @@ Todas las rutas parten de las direcciones de la tabla anterior.
 | product | `POST /product`, `PUT /product/{id}`, `DELETE /product/{id}` | Crear, actualizar, eliminar |
 | inventory | `GET /inventory`, `GET /inventory/{id}` | Consultar |
 | inventory | `POST /inventory`, `PUT /inventory/{id}`, `DELETE /inventory/{id}` | Crear, actualizar, eliminar |
+| inventory | `GET /inventory/sku/{sku}?quantity=n` | Consultar disponibilidad |
+| inventory | `PUT /inventory/reduce/{sku}?quantity=n` | Descontar stock |
 | order | `GET /order`, `GET /order/{id}`, `POST /order`, `DELETE /order/{id}` | Consultar, crear, eliminar |
 
-Ejemplos:
+Ejemplos (los `POST` de product e inventory necesitan un token de `ADMIN`; el de order, uno de `USER`):
 
 ```bash
-curl -X POST http://10.50.0.11:8080/api/v1/product \
+curl -X POST http://localhost:9000/api/v1/product \
+  -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"name":"Teclado","description":"Mecánico","price":59.90}'
 
-curl -X POST http://10.50.0.21:8081/api/v1/inventory \
+curl -X POST http://localhost:9000/api/v1/inventory \
+  -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"sku":"TEC-001","quantity":10}'
 
-curl -X POST http://10.50.0.31:8082/api/v1/order \
+curl -X POST http://localhost:9000/api/v1/order \
+  -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"orderLineItemsList":[{"sku":"TEC-001","price":59.90,"quantity":1}]}'
 ```
+
+## Configuración centralizada
+
+La configuración de los servicios de negocio y del gateway está en `config-data/`. `config-server` la lee del repositorio remoto, así que un cambio solo se aplica después de hacer commit y push a la rama indicada en `CONFIG_GIT_LABEL`.
+
+Para recargar sin reiniciar, en `inventory-service` y `order-service`:
+
+```bash
+# <puerto>: el de la instancia, visible en el panel de Eureka
+curl -X POST http://localhost:<puerto>/api/v1/actuator/refresh
+# order-service exige además: -H "Authorization: Bearer $TOKEN"
+```
+
+| Propiedad | Servicio | Efecto |
+|---|---|---|
+| `app.maintenance.message` | product | Valor del header `X-Maintenance-Message` |
+| `order.enabled` | order | Con `false` se rechazan los pedidos nuevos |
+| `inventory.allow-backorders` | inventory | Sin efecto por ahora: el campo no lee la propiedad |
 
 ## Datos
 
@@ -112,6 +211,9 @@ Las bases de datos guardan sus datos en el host:
 | MongoDB | `/opt/lab/product-service-db` |
 | MySQL | `/opt/lab/inventory-service-mysql` |
 | PostgreSQL | `/opt/lab/order-service-db` |
+| PostgreSQL (Keycloak) | `/opt/lab/keycloak/postgres` |
+
+Keycloak usa además el volumen `ecommerce_keycloak-data`.
 
 Las contraseñas del `.env` se aplican solo al inicializar una carpeta vacía. Cambiarlas después no actualiza la base de datos existente.
 
@@ -120,7 +222,10 @@ Las contraseñas del `.env` se aplican solo al inicializar una carpeta vacía. C
 ```
 .
 ├── Makefile
+├── config-data/              # Configuración que sirve config-server
 ├── docs/deployment/          # Despliegue conjunto: compose, Dockerfile y variables
+├── api-gateway/
+├── config-server/
 ├── product-service/
 ├── inventory-service/
 ├── order-service/
@@ -132,5 +237,12 @@ Las contraseñas del `.env` se aplican solo al inicializar una carpeta vacía. C
 
 ## Problemas conocidos
 
-- `GET /inventory/{id}` y la consulta de stock `GET /inventory/{sku}` usan la misma ruta, por lo que Spring responde con un error de mapeo ambiguo.
+- El compose conjunto no incluye `config-server` ni `api-gateway`. Los servicios buscan la configuración en `localhost:8888`, que dentro de un contenedor es el propio contenedor.
+- `docs/deployment/.env.example` no define `EUREKA_URL`.
+- `GET /order/{id}` no comprueba el propietario: un `USER` puede leer órdenes ajenas.
+- Las órdenes creadas antes de guardar el usuario no tienen propietario y solo aparecen en el listado de `ADMIN`.
+- Un pedido rechazado por `order.enabled` devuelve 500.
+- En el compose conjunto, `order-service` busca Keycloak en `localhost:8181`, que dentro del contenedor no es Keycloak.
+- `inventory.allow-backorders` se ignora: en `InventoryServiceImpl` falta `@Value`, así que siempre vale `false`.
+- `product-service` no expone `/actuator/refresh`: en `config-data/product-service.yml`, `management` está anidado bajo `app`.
 - Las rutas inexistentes devuelven 500 en lugar de 404.
