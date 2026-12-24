@@ -25,7 +25,7 @@ services:
       ecommerce_net:
         ipv4_address: 10.50.0.10
     volumes:
-      - /opt/lab/product-service-db:/data/db   # bind mount absoluto en el host
+      - /opt/lab/product-service-db:/data/db # bind mount absoluto en el host
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
       interval: 10s
@@ -59,9 +59,13 @@ services:
       ecommerce_net:
         ipv4_address: 10.50.0.20
     volumes:
-      - /opt/lab/inventory-service-mysql:/var/lib/mysql   # bind mount absoluto en el host
+      - /opt/lab/inventory-service-mysql:/var/lib/mysql # bind mount absoluto en el host
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\""]
+      test:
+        [
+          "CMD-SHELL",
+          'mysqladmin ping -h 127.0.0.1 -u root -p"$$MYSQL_ROOT_PASSWORD"',
+        ]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -93,9 +97,13 @@ services:
       ecommerce_net:
         ipv4_address: 10.50.0.30
     volumes:
-      - /opt/lab/order-service-db:/var/lib/postgresql/data   # bind mount absoluto en el host
+      - /opt/lab/order-service-db:/var/lib/postgresql/data # bind mount absoluto en el host
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      test:
+        [
+          "CMD-SHELL",
+          'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"',
+        ]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -118,10 +126,55 @@ services:
       order-service-db:
         condition: service_healthy
 
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: keycloak
+    command: start-dev
+    networks:
+      ecommerce_net:
+        ipv4_address: 10.50.0.40
+    ports:
+      - "8181:8080"
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres-kc:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: keycloak
+    volumes:
+      - keycloak-data:/opt/keycloak/data
+    depends_on:
+      postgres-kc:
+        condition: service_healthy
+
+  postgres-kc:
+    image: postgres:17
+    container_name: postgres-keycloak
+    networks:
+      ecommerce_net:
+        ipv4_address: 10.50.0.41
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: keycloak
+    volumes:
+      - /opt/lab/keycloak/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  keycloak-data:
+
 networks:
   ecommerce_net:
     name: ecommerce_net
-    driver: bridge  # o overlay para swarm
+    driver: bridge # o overlay para swarm
     ipam:
       driver: default
       config:

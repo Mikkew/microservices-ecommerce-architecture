@@ -9,9 +9,11 @@ public interface OrderService {
 	
 	List<OrderResponse> getAllOrders();
 	
+	List<OrderResponse> getOrdersByUserId(String userId);
+	
 	OrderResponse getById(Long id);
 	
-	OrderResponse placeOrder(OrderRequest request);
+	OrderResponse placeOrder(OrderRequest request, String userId);
 	
     OrderResponse deleteOrder(Long id);                          
 }

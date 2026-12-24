@@ -16,6 +16,9 @@ DATA_product   := product-service-db
 # inventory-service-mysql; si no existe, inventory-service-db
 DATA_inventory := $(if $(wildcard $(LAB_DIR)/inventory-service-mysql),inventory-service-mysql,inventory-service-db)
 DATA_order     := order-service-db
+DATA_keycloak  := keycloak/postgres
+# Volumen con nombre de Keycloak (<proyecto>_<volumen> segun docker-compose.yml)
+KC_VOLUME      := ecommerce_keycloak-data
 
 # Borra carpetas de LAB_DIR desde un contenedor: pertenecen a root y asi no se necesita sudo
 wipe = docker run --rm -v $(LAB_DIR):/lab alpine:3 rm -rf $(addprefix /lab/,$(1))
@@ -46,6 +49,7 @@ DANGER := "  $(RED)%-24s$(RESET) %s\n"
 .PHONY: help up down destroy build ps logs \
 	$(foreach s,$(SERVICES),up-$(s) db-$(s) app-$(s) down-$(s) down-db-$(s) down-app-$(s) logs-$(s) clean-$(s)) \
 	up-discovery down-discovery logs-discovery \
+	up-keycloak down-keycloak logs-keycloak clean-keycloak \
 	db run-config run-discovery run-gateway $(SERVICES:%=run-%)
 
 help:
@@ -59,13 +63,19 @@ help:
 	@printf $(TITLE) "Todo el entorno en Docker (sin config-server ni gateway):"
 	@printf $(ROW) "make up" "Despliega todos los servicios y bases de datos"
 	@printf $(ROW) "make down" "Elimina contenedores y red (conserva los datos)"
-	@printf $(DANGER) "make destroy" "Elimina contenedores, red, imagenes y carpetas de datos"
+	@printf $(DANGER) "make destroy" "Elimina contenedores, red, imagenes, volumenes y datos"
 	@printf $(ROW) "make build | ps | logs" "Construye imagenes, lista contenedores o sigue los logs"
 	@echo ""
 	@printf $(TITLE) "Discovery server (Eureka):"
 	@printf $(ROW) "make up-discovery" "Levanta el discovery server"
 	@printf $(ROW) "make down-discovery" "Elimina el discovery server"
 	@printf $(ROW) "make logs-discovery" "Sigue sus logs"
+	@echo ""
+	@printf $(TITLE) "Keycloak (consola en http://localhost:8181):"
+	@printf $(ROW) "make up-keycloak" "Levanta Keycloak y su base de datos"
+	@printf $(ROW) "make down-keycloak" "Elimina ambos (conserva los datos)"
+	@printf $(ROW) "make logs-keycloak" "Sigue sus logs"
+	@printf $(DANGER) "make clean-keycloak" "Elimina ambos, su volumen y su carpeta de datos"
 	@echo ""
 	@printf $(TITLE) "Por servicio (<s> = $(SERVICES)):"
 	@printf $(ROW) "make up-<s>" "Base de datos y contenedor"
@@ -84,9 +94,9 @@ down:
 	$(COMPOSE) down --remove-orphans
 
 destroy:
-	$(call confirm,$(foreach s,$(SERVICES),$(LAB_DIR)/$(DATA_$(s))))
-	$(COMPOSE) down --remove-orphans --rmi local
-	$(call wipe,$(foreach s,$(SERVICES),$(DATA_$(s))))
+	$(call confirm,$(foreach s,$(SERVICES) keycloak,$(LAB_DIR)/$(DATA_$(s))))
+	$(COMPOSE) down --remove-orphans --rmi local --volumes
+	$(call wipe,$(foreach s,$(SERVICES) keycloak,$(DATA_$(s))))
 
 build:
 	$(COMPOSE) build
@@ -131,6 +141,21 @@ down-discovery:
 
 logs-discovery:
 	$(COMPOSE) logs -f discovery-server
+
+up-keycloak:
+	$(COMPOSE) up -d keycloak
+
+down-keycloak:
+	$(COMPOSE) rm -sf keycloak postgres-kc
+
+logs-keycloak:
+	$(COMPOSE) logs -f keycloak postgres-kc
+
+clean-keycloak:
+	$(call confirm,$(LAB_DIR)/$(DATA_keycloak) y el volumen $(KC_VOLUME))
+	$(COMPOSE) rm -sf keycloak postgres-kc
+	docker volume rm -f $(KC_VOLUME)
+	$(call wipe,$(DATA_keycloak))
 
 db:
 	$(COMPOSE) up -d $(SERVICES:%=%-service-db)
