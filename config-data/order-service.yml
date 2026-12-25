@@ -1,3 +1,8 @@
+server:
+  port: ${SERVER_PORT:0}
+  servlet:
+    context-path: /api/v1
+
 spring:
   threads:
     virtual:
@@ -40,7 +45,13 @@ management:
       exposure:
         include: "refresh,health,circuitbreakers"
 
-server:
-  port: ${SERVER_PORT:0}
-  servlet:
-    context-path: /api/v1
+resilience4j:
+  circuitbreaker:
+    instances:
+      inventory:
+        registerHealthIndicator: true
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 5        
+        failureRateThreshold: 50    
+        waitDurationInOpenState: 5s 
+        permittedNumberOfCallsInHalfOpenState: 3
