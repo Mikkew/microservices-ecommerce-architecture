@@ -55,3 +55,10 @@ resilience4j:
         failureRateThreshold: 50    
         waitDurationInOpenState: 5s 
         permittedNumberOfCallsInHalfOpenState: 3
+  retry:
+    instances:
+      inventory:
+        maxRetryAttempts: 3
+        waitDuration: 2s
+        enableExponentialBackoff: true
+        exponentialBackoffMultiplier: 2
