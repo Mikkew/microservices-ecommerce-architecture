@@ -32,10 +32,13 @@ order:
   enabled: true
 
 management:
+  health:
+    circuitbreakers:
+      enabled: true
   endpoints:
     web:
       exposure:
-        include: "refresh,health"
+        include: "refresh,health,circuitbreakers"
 
 server:
   port: ${SERVER_PORT:0}
