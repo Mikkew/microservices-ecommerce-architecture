@@ -62,3 +62,7 @@ resilience4j:
         waitDuration: 2s
         enableExponentialBackoff: true
         exponentialBackoffMultiplier: 2
+  timelimiter:
+    instances:
+      inventory:
+        timeoutDuration: 2s
