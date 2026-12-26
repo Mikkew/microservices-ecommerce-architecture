@@ -19,6 +19,7 @@ public interface OrderMapper {
     // Mapeamos explícitamente la lista porque los nombres no coinciden
 	@Mapping(target = "id", ignore = true)
 	@Mapping(target = "orderNumber", ignore = true)
+	@Mapping(target = "userId", ignore = true)
 	@Mapping(source = "orderLineItemsList", target = "orderLineItemsList")
     Order toOrder(OrderRequest request);
 	
