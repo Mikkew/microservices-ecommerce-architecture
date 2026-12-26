@@ -20,6 +20,8 @@ import com.ecommerce.order_service.repository.OrderRepository;
 import com.ecommerce.order_service.service.OrderService;
 import com.ecommerce.order_service.service.client.InventoryClient;
 
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
+import io.github.resilience4j.retry.annotation.Retry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import tools.jackson.databind.JsonNode;
@@ -62,6 +64,9 @@ public class OrderServiceImpl implements OrderService {
 	}
 
 	@Override
+	@Transactional
+	@CircuitBreaker(name = "inventory", fallbackMethod="fallbackMethod")
+	@Retry(name = "inventory")
 	public OrderResponse placeOrder(OrderRequest request, String userId) {
 		if(!ordersEnabled) {
 			log.warn("Pedido rechazado: Servicio deshabilidado por configuración.");
@@ -116,6 +121,11 @@ public class OrderServiceImpl implements OrderService {
 				() -> new ResourceNotFoundException("Orden", "id", id));
 		repository.delete(order);
 		return mapper.toOrderResponse(order);
+	}
+	
+	public OrderResponse fallbackMethod(OrderRequest request, String userId, Throwable throwable) {
+        log.error("🛑 Circuit Breaker activado. Causa: {}", throwable.getMessage());
+        throw new RuntimeException("El Servicio de Inventario no responde. Por favor, intente más tarde.");
 	}
 
 }
