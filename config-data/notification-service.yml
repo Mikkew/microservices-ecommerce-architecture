@@ -20,7 +20,7 @@ logging:
 spring:
   mail:
     host: ${HOST_MAIL}
-    port: 2525
+    port: ${PORT_MAIL}
     username: ${USER_MAIL}
     password: ${PASSWORD_MAIL}
     properties:
