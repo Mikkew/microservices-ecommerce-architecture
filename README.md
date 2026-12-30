@@ -1,6 +1,6 @@
 # E-commerce con microservicios
 
-Proyecto de arquitectura de microservicios para un e-commerce, con Java 21 y Spring Boot 4.2. Cada servicio de negocio tiene su propia base de datos, y Keycloak se encarga de la autenticación.
+Proyecto de arquitectura de microservicios para un e-commerce, con Java 21 y Spring Boot 4.2. Cada servicio de negocio tiene su propia base de datos, Keycloak se encarga de la autenticación y Resilience4j protege la llamada de órdenes a inventario. RabbitMQ está disponible en el entorno para la comunicación por eventos, todavía sin productores ni consumidores.
 
 ## Servicios
 
@@ -8,12 +8,13 @@ Proyecto de arquitectura de microservicios para un e-commerce, con Java 21 y Spr
 |---|---|---|---|
 | `api-gateway` | 9000 | — | Punto de entrada a product, order e inventory |
 | `keycloak` | 8181 | PostgreSQL 17 | Usuarios, roles y emisión de tokens JWT |
+| `rabbitmq` | 5672, 15672 | — | Mensajería AMQP y consola de gestión |
 | `discovery-server` | 8761 | — | Registro de servicios (Eureka) |
 | `config-server` | 8888 | — | Configuración centralizada desde Git (`config-data/`) |
 | `product-service` | aleatorio | MongoDB 7.0 | CRUD de productos |
 | `inventory-service` | aleatorio | MySQL 8.4 | Inventario por SKU |
 | `order-service` | aleatorio | PostgreSQL 17 | Órdenes de compra |
-| `notification-service` | — | — | Solo el proyecto base |
+| `notification-service` | — | — | Proyecto base con la dependencia de RabbitMQ, sin lógica |
 
 `product-service`, `inventory-service` y `order-service` se registran en Eureka. El gateway usa ese registro para repartir las peticiones, y `order-service` hace lo mismo al llamar a `inventory-service` para descontar stock.
 
@@ -71,6 +72,17 @@ Las bases de datos corren en Docker y las aplicaciones en el host. Es la forma d
 
 El panel de Eureka está en `http://localhost:8761`.
 
+RabbitMQ no hace falta todavía para que las aplicaciones funcionen. Se levanta con `make up-rabbitmq` y su consola está en `http://localhost:15672`, con el usuario y la contraseña de `RABBITMQ_DEFAULT_USER` y `RABBITMQ_DEFAULT_PASS`. Si tu `.env` es anterior a estas variables, añádelas desde `.env.example`.
+
+## Resiliencia
+
+`order-service` aplica un circuit breaker y un retry, ambos llamados `inventory`, al crear una orden. Su configuración está en `config-data/order-service.yml`:
+
+- El circuito evalúa las últimas 5 llamadas y se abre si falla el 50 %. Tras 5 segundos admite 3 llamadas de prueba.
+- El retry hace hasta 3 intentos, con esperas de 2 y 4 segundos.
+
+El estado se consulta en `http://localhost:<puerto>/api/v1/actuator/circuitbreakers`, sin token.
+
 ## Seguridad
 
 El gateway valida el token JWT de Keycloak y aplica las reglas según los roles de realm (`realm_access.roles`):
@@ -108,7 +120,7 @@ TOKEN=$(curl -s http://localhost:8181/realms/ecommerce-realm/protocol/openid-con
 
 ## Despliegue con Docker
 
-El compose conjunto levanta `discovery-server`, Keycloak, los tres servicios de negocio y sus bases de datos. Lee antes [Problemas conocidos](#problemas-conocidos): así como está, los servicios de negocio no reciben su configuración.
+El compose conjunto levanta `discovery-server`, Keycloak, RabbitMQ, los tres servicios de negocio y sus bases de datos. Lee antes [Problemas conocidos](#problemas-conocidos): así como está, los servicios de negocio no reciben su configuración.
 
 ```bash
 make up
@@ -117,7 +129,7 @@ make ps
 
 ## Red y direcciones
 
-Solo Keycloak (`8181`) y su base de datos (`5433`) publican puertos en `localhost`. Cada contenedor tiene una IP fija en la red `ecommerce_net` (`10.50.0.0/24`).
+Solo Keycloak (`8181`), su base de datos (`5433`) y RabbitMQ (`5672` y `15672`) publican puertos en `localhost`. Cada contenedor tiene una IP fija en la red `ecommerce_net` (`10.50.0.0/24`).
 
 | Servicio | Contenedor | Base de datos |
 |---|---|---|
@@ -126,6 +138,7 @@ Solo Keycloak (`8181`) y su base de datos (`5433`) publican puertos en `localhos
 | order | `10.50.0.31` | `10.50.0.30:5432` |
 | discovery (panel Eureka) | `http://10.50.0.2:8761` | — |
 | keycloak | `10.50.0.40:8080` | `10.50.0.41:5432` |
+| rabbitmq | `10.50.0.50:5672` | — |
 
 ## Comandos
 
@@ -149,7 +162,9 @@ El servidor Eureka se gestiona con `make up-discovery`, `make down-discovery` y 
 
 Keycloak se gestiona con `make up-keycloak`, `make down-keycloak`, `make logs-keycloak` y `make clean-keycloak`; este último borra sus datos.
 
-`destroy`, `clean-<s>` y `clean-keycloak` piden confirmación; con `CONFIRM=1` se omite.
+RabbitMQ se gestiona con `make up-rabbitmq`, `make down-rabbitmq`, `make logs-rabbitmq` y `make clean-rabbitmq`; este último borra sus datos.
+
+`destroy`, `clean-<s>`, `clean-keycloak` y `clean-rabbitmq` piden confirmación; con `CONFIRM=1` se omite.
 
 ## API
 
@@ -204,14 +219,15 @@ curl -X POST http://localhost:<puerto>/api/v1/actuator/refresh
 
 ## Datos
 
-Las bases de datos guardan sus datos en el host:
+Las bases de datos y RabbitMQ guardan sus datos en el host:
 
-| Base de datos | Carpeta |
+| Almacén | Carpeta |
 |---|---|
 | MongoDB | `/opt/lab/product-service-db` |
 | MySQL | `/opt/lab/inventory-service-mysql` |
 | PostgreSQL | `/opt/lab/order-service-db` |
 | PostgreSQL (Keycloak) | `/opt/lab/keycloak/postgres` |
+| RabbitMQ | `/opt/lab/rabbitmq` |
 
 Keycloak usa además el volumen `ecommerce_keycloak-data`.
 
@@ -246,3 +262,5 @@ Las contraseñas del `.env` se aplican solo al inicializar una carpeta vacía. C
 - `inventory.allow-backorders` se ignora: en `InventoryServiceImpl` falta `@Value`, así que siempre vale `false`.
 - `product-service` no expone `/actuator/refresh`: en `config-data/product-service.yml`, `management` está anidado bajo `app`.
 - Las rutas inexistentes devuelven 500 en lugar de 404.
+- Si una línea de un pedido falla, el stock ya descontado de las anteriores no se devuelve, y cada reintento vuelve a descontarlo.
+- Cualquier fallo al crear una orden, incluida la falta de stock, se reintenta, cuenta para abrir el circuito y termina en un 500.

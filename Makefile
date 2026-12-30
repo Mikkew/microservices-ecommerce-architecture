@@ -17,6 +17,7 @@ DATA_product   := product-service-db
 DATA_inventory := $(if $(wildcard $(LAB_DIR)/inventory-service-mysql),inventory-service-mysql,inventory-service-db)
 DATA_order     := order-service-db
 DATA_keycloak  := keycloak/postgres
+DATA_rabbitmq  := rabbitmq
 # Volumen con nombre de Keycloak (<proyecto>_<volumen> segun docker-compose.yml)
 KC_VOLUME      := ecommerce_keycloak-data
 
@@ -50,6 +51,7 @@ DANGER := "  $(RED)%-24s$(RESET) %s\n"
 	$(foreach s,$(SERVICES),up-$(s) db-$(s) app-$(s) down-$(s) down-db-$(s) down-app-$(s) logs-$(s) clean-$(s)) \
 	up-discovery down-discovery logs-discovery \
 	up-keycloak down-keycloak logs-keycloak clean-keycloak \
+	up-rabbitmq down-rabbitmq logs-rabbitmq clean-rabbitmq \
 	db run-config run-discovery run-gateway $(SERVICES:%=run-%)
 
 help:
@@ -78,6 +80,12 @@ help:
 	@printf $(ROW) "make logs-keycloak" "Sigue sus logs"
 	@printf $(DANGER) "make clean-keycloak" "Elimina ambos, su volumen y su carpeta de datos"
 	@echo ""
+	@printf $(TITLE) "RabbitMQ (consola en http://localhost:15672):"
+	@printf $(ROW) "make up-rabbitmq" "Levanta RabbitMQ"
+	@printf $(ROW) "make down-rabbitmq" "Elimina el contenedor (conserva los datos)"
+	@printf $(ROW) "make logs-rabbitmq" "Sigue sus logs"
+	@printf $(DANGER) "make clean-rabbitmq" "Elimina el contenedor y su carpeta de datos"
+	@echo ""
 	@printf $(TITLE) "Por servicio (<s> = $(SERVICES)):"
 	@printf $(ROW) "make up-<s>" "Base de datos y contenedor"
 	@printf $(ROW) "make db-<s>" "Solo la base de datos"
@@ -95,9 +103,9 @@ down:
 	$(COMPOSE) down --remove-orphans
 
 destroy:
-	$(call confirm,$(foreach s,$(SERVICES) keycloak,$(LAB_DIR)/$(DATA_$(s))))
+	$(call confirm,$(foreach s,$(SERVICES) keycloak rabbitmq,$(LAB_DIR)/$(DATA_$(s))))
 	$(COMPOSE) down --remove-orphans --rmi local --volumes
-	$(call wipe,$(foreach s,$(SERVICES) keycloak,$(DATA_$(s))))
+	$(call wipe,$(foreach s,$(SERVICES) keycloak rabbitmq,$(DATA_$(s))))
 
 build:
 	$(COMPOSE) build
@@ -157,6 +165,20 @@ clean-keycloak:
 	$(COMPOSE) rm -sf keycloak postgres-kc
 	docker volume rm -f $(KC_VOLUME)
 	$(call wipe,$(DATA_keycloak))
+
+up-rabbitmq:
+	$(COMPOSE) up -d rabbitmq
+
+down-rabbitmq:
+	$(COMPOSE) rm -sf rabbitmq
+
+logs-rabbitmq:
+	$(COMPOSE) logs -f rabbitmq
+
+clean-rabbitmq:
+	$(call confirm,$(LAB_DIR)/$(DATA_rabbitmq))
+	$(COMPOSE) rm -sf rabbitmq
+	$(call wipe,$(DATA_rabbitmq))
 
 db:
 	$(COMPOSE) up -d $(SERVICES:%=%-service-db)

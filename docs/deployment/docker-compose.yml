@@ -168,6 +168,27 @@ services:
       timeout: 5s
       retries: 5
 
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: rabbitmq
+    hostname: rabbitmq # el nombre del nodo (y su carpeta de datos) depende del hostname
+    env_file:
+      - .env
+    networks:
+      ecommerce_net:
+        ipv4_address: 10.50.0.50
+    ports:
+      - "5672:5672" # AMQP: comunicación entre microservicios
+      - "15672:15672" # consola de gestión web
+    volumes:
+      - /opt/lab/rabbitmq:/var/lib/rabbitmq # bind mount absoluto en el host
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
 volumes:
   keycloak-data:
 
