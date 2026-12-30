@@ -15,15 +15,13 @@ public class OrderEventsListener {
 	
 	@RabbitListener(queues = "notification-queue")
 	public void handleOrderPlacedEvent(OrderPlacedEvent event) {
-		event.items().forEach(item -> {
-			try {
-				log.info("📧 Enviando correo de confirmación a: {}", event.email());
-				
-				log.info("✅ Correo enviado exitosamente para la orden {}", event.orderNumber());
-			} catch (Exception ex) {
-				log.error("❌ Error al enviar correo: {}", ex.getMessage());
-			}
-		});
+		try {
+			log.info("📧 Enviando correo de confirmación a: {}", event.email());
+			
+			log.info("✅ Correo enviado exitosamente para la orden {}", event.orderNumber());
+		} catch (Exception ex) {
+			log.error("❌ Error al enviar correo: {}", ex.getMessage());
+		}
 	}
 	
 }

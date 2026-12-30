@@ -1,6 +1,6 @@
 # E-commerce con microservicios
 
-Proyecto de arquitectura de microservicios para un e-commerce, con Java 21 y Spring Boot 4.2. Cada servicio de negocio tiene su propia base de datos, Keycloak se encarga de la autenticación y Resilience4j protege la llamada de órdenes a inventario. RabbitMQ está disponible en el entorno para la comunicación por eventos, todavía sin productores ni consumidores.
+Proyecto de arquitectura de microservicios para un e-commerce, con Java 21 y Spring Boot 4.2. Cada servicio de negocio tiene su propia base de datos, Keycloak se encarga de la autenticación y las órdenes se comunican con inventario y notificaciones mediante eventos en RabbitMQ.
 
 ## Servicios
 
@@ -14,9 +14,9 @@ Proyecto de arquitectura de microservicios para un e-commerce, con Java 21 y Spr
 | `product-service` | aleatorio | MongoDB 7.0 | CRUD de productos |
 | `inventory-service` | aleatorio | MySQL 8.4 | Inventario por SKU |
 | `order-service` | aleatorio | PostgreSQL 17 | Órdenes de compra |
-| `notification-service` | — | — | Proyecto base con la dependencia de RabbitMQ, sin lógica |
+| `notification-service` | aleatorio | — | Consume los pedidos y simula el correo de confirmación (solo lo registra en el log) |
 
-`product-service`, `inventory-service` y `order-service` se registran en Eureka. El gateway usa ese registro para repartir las peticiones, y `order-service` hace lo mismo al llamar a `inventory-service` para descontar stock.
+`product-service`, `inventory-service`, `order-service` y `notification-service` se registran en Eureka. El gateway usa ese registro para repartir las peticiones a los tres primeros.
 
 Su puerto es `${SERVER_PORT:0}`: aleatorio en local, lo que permite levantar varias instancias del mismo servicio, y fijo en el compose (product 8080, inventory 8081, order 8082).
 
@@ -41,11 +41,12 @@ Las bases de datos corren en Docker y las aplicaciones en el host. Es la forma d
 
    Si `.env` ya existe, no lo sobrescribas. Git lo ignora.
 
-2. Levanta las bases de datos y Keycloak:
+2. Levanta las bases de datos, Keycloak y RabbitMQ:
 
    ```bash
    make db
    make up-keycloak
+   make up-rabbitmq
    ```
 
    La primera vez, [configura Keycloak](#configurar-keycloak) y copia el client secret en `.env`.
@@ -70,18 +71,33 @@ Las bases de datos corren en Docker y las aplicaciones en el host. Es la forma d
    make run-gateway
    ```
 
+   `notification-service` no tiene comando en el Makefile:
+
+   ```bash
+   cd notification-service
+   EUREKA_URL=http://localhost:8761/eureka/ ./mvnw spring-boot:run
+   ```
+
 El panel de Eureka está en `http://localhost:8761`.
 
-RabbitMQ no hace falta todavía para que las aplicaciones funcionen. Se levanta con `make up-rabbitmq` y su consola está en `http://localhost:15672`, con el usuario y la contraseña de `RABBITMQ_DEFAULT_USER` y `RABBITMQ_DEFAULT_PASS`. Si tu `.env` es anterior a estas variables, añádelas desde `.env.example`.
+La consola de RabbitMQ está en `http://localhost:15672`, con el usuario y la contraseña de `RABBITMQ_DEFAULT_USER` y `RABBITMQ_DEFAULT_PASS`. Si tu `.env` es anterior a estas variables, añádelas desde `.env.example`.
+
+Las aplicaciones se conectan a `localhost:5672` con `guest` / `guest`. Si usas otras credenciales en RabbitMQ, define además `SPRING_RABBITMQ_USERNAME` y `SPRING_RABBITMQ_PASSWORD`.
+
+## Eventos
+
+Al crear una orden, `order-service` la guarda y publica `order.placed` en el exchange `order-events`, de tipo topic. El evento lleva el número de orden, el email y los items.
+
+| Cola | Consumidor | Acción |
+|---|---|---|
+| `inventory-queue` | `inventory-service` | Descuenta el stock de cada item |
+| `notification-queue` | `notification-service` | Registra en el log el correo de confirmación |
+
+La orden se acepta sin comprobar antes el stock.
 
 ## Resiliencia
 
-`order-service` aplica un circuit breaker y un retry, ambos llamados `inventory`, al crear una orden. Su configuración está en `config-data/order-service.yml`:
-
-- El circuito evalúa las últimas 5 llamadas y se abre si falla el 50 %. Tras 5 segundos admite 3 llamadas de prueba.
-- El retry hace hasta 3 intentos, con esperas de 2 y 4 segundos.
-
-El estado se consulta en `http://localhost:<puerto>/api/v1/actuator/circuitbreakers`, sin token.
+El circuit breaker y el retry `inventory` de `order-service` están desactivados: la creación de órdenes ya no llama a `inventory-service` por HTTP. Su configuración sigue en `config-data/order-service.yml`.
 
 ## Seguridad
 
@@ -196,7 +212,7 @@ curl -X POST http://localhost:9000/api/v1/inventory \
 curl -X POST http://localhost:9000/api/v1/order \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
-  -d '{"orderLineItemsList":[{"sku":"TEC-001","price":59.90,"quantity":1}]}'
+  -d '{"orderLineItemsList":[{"sku":"TEC-001","price":59.90,"quantity":1}],"email":"cliente@example.com"}'
 ```
 
 ## Configuración centralizada
@@ -262,5 +278,6 @@ Las contraseñas del `.env` se aplican solo al inicializar una carpeta vacía. C
 - `inventory.allow-backorders` se ignora: en `InventoryServiceImpl` falta `@Value`, así que siempre vale `false`.
 - `product-service` no expone `/actuator/refresh`: en `config-data/product-service.yml`, `management` está anidado bajo `app`.
 - Las rutas inexistentes devuelven 500 en lugar de 404.
-- Si una línea de un pedido falla, el stock ya descontado de las anteriores no se devuelve, y cada reintento vuelve a descontarlo.
-- Cualquier fallo al crear una orden, incluida la falta de stock, se reintenta, cuenta para abrir el circuito y termina en un 500.
+- Si no hay stock suficiente, la orden se guarda igualmente: `inventory-service` solo registra el error y no hay compensación.
+- El evento se publica antes de confirmar la transacción de la orden, así que puede salir aunque la orden no llegue a guardarse.
+- En el compose conjunto, las aplicaciones buscan RabbitMQ en `localhost`, y `notification-service` no está incluido.
