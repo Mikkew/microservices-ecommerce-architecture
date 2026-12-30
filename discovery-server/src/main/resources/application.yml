@@ -4,6 +4,11 @@ spring:
 server:
   port: 8761
 eureka:
+  # Solo para desarrollo: retira rápido las instancias caídas
+  server:
+    enable-self-preservation: false
+    eviction-interval-timer-in-ms: 5000
+    response-cache-update-interval-ms: 5000
   client:
     register-with-eureka: false
     fetch-registry: false
