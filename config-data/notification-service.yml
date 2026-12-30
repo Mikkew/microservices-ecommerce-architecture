@@ -19,10 +19,10 @@ logging:
 
 spring:
   mail:
-    host: sandbox.smtp.mailtrap.io
+    host: ${HOST_MAIL}
     port: 2525
-    username: ${USER_MAILTRAP}
-    password: ${PASSWORD_MAILTRAP}
+    username: ${USER_MAIL}
+    password: ${PASSWORD_MAIL}
     properties:
       mail:
         smtp:
