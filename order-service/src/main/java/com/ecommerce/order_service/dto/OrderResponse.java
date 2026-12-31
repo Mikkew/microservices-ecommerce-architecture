@@ -1,6 +1,9 @@
 package com.ecommerce.order_service.dto;
 
+import java.math.BigDecimal;
 import java.util.List;
+
+import com.ecommerce.order_service.model.OrderStatus;
 
 import lombok.Builder;
 
@@ -8,6 +11,8 @@ import lombok.Builder;
 public record OrderResponse(
 		Long id,
 	    String orderNumber,
-	    List<OrderLineItemsRequest> orderLineItemsList
+	    OrderStatus status,
+	    List<OrderLineItemsResponse> orderLineItemsList,
+	    BigDecimal total
 ) {
 }

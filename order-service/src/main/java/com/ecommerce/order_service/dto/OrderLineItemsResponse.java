@@ -9,6 +9,7 @@ public record OrderLineItemsResponse(
 		Long id,
 	    String sku,
 	    BigDecimal price,
-	    Integer quantity
+	    Integer quantity,
+	    BigDecimal subtotal
 ) {
 }

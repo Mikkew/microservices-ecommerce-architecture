@@ -19,6 +19,7 @@ import com.ecommerce.order_service.exception.ResourceNotFoundException;
 import com.ecommerce.order_service.mapper.OrderMapper;
 import com.ecommerce.order_service.model.Order;
 import com.ecommerce.order_service.model.OrderLineItems;
+import com.ecommerce.order_service.model.OrderStatus;
 import com.ecommerce.order_service.repository.OrderRepository;
 import com.ecommerce.order_service.service.OrderService;
 //import com.ecommerce.order_service.service.client.InventoryClient;
@@ -111,6 +112,7 @@ public class OrderServiceImpl implements OrderService {
         
         final Order order = Order.builder()
         		.orderNumber(UUID.randomUUID().toString())
+        		.status(OrderStatus.PLACED)
         		.orderLineItemsList(orderLineItems)
         		.userId(userId)
         		.build();
@@ -120,23 +122,42 @@ public class OrderServiceImpl implements OrderService {
         log.info("Orden guardada con éxito. ID: {}", saved.getId());
         
         final List<OrderItemEvent> orderItems = order.getOrderLineItemsList().stream()
-        		.map(item -> new OrderItemEvent(
-        				item.getSku(), item.getPrice().toString(), item.getQuantity()
-        		))
+        		.map(item -> OrderItemEvent.builder()
+        				.sku(item.getSku())
+        				.price(item.getPrice().toString())
+        				.quantity(item.getQuantity())
+        				.subtotal(item.getSubtotal().toString())
+        				.build())
         		.toList();
         
         final OrderPlacedEvent event = OrderPlacedEvent.builder()
         		.orderNumber(saved.getOrderNumber())
         		.email(request.email())
         		.items(orderItems)
+        		.total(saved.getTotal().toString())
         		.build();
         
         rabbitTemplate.convertAndSend(EXCHANGE_NAME, "order.placed", event);
         
 		return mapper.toOrderResponse(saved);
 	}
+	
+	@Override
+	@Transactional
+	public void updateOrderStatus(String orderNumber, OrderStatus newStatus) {
+		log.info("🔄 Actualizando base de datos: Orden {} -> {}", orderNumber, newStatus);
+		
+		repository.findByOrderNumber(orderNumber).ifPresentOrElse(
+				order -> {
+					order.setStatus(newStatus);
+					repository.save(order);
+					log.info("✅ Estado actualizado en DB para la orden: {}", orderNumber);
+				},
+				() -> log.error("❌ No se encontró la orden {} para actualizar", orderNumber));
+	}
 
 	@Override
+	@Transactional
 	public OrderResponse deleteOrder(Long id) {
 		final Order order = repository.findById(id).orElseThrow(
 				() -> new ResourceNotFoundException("Orden", "id", id));

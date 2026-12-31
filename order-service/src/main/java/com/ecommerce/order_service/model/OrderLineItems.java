@@ -34,4 +34,9 @@ public class OrderLineItems {
     private BigDecimal price;
     
     private Integer quantity;
+    
+    // Calculado a partir de precio y cantidad; no se guarda en la base de datos
+    public BigDecimal getSubtotal() {
+    	return price.multiply(BigDecimal.valueOf(quantity));
+    }
 }
