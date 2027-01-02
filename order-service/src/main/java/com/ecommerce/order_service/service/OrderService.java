@@ -1,10 +1,10 @@
 package com.ecommerce.order_service.service;
 
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
 
 import com.ecommerce.order_service.dto.OrderRequest;
 import com.ecommerce.order_service.dto.OrderResponse;
+import com.ecommerce.order_service.model.OrderStatus;
 
 public interface OrderService {
 	
@@ -15,6 +15,8 @@ public interface OrderService {
 	OrderResponse getById(Long id);
 	
 	OrderResponse placeOrder(OrderRequest request, String userId);
+	
+	void updateOrderStatus(String orderNumber, OrderStatus newStatus);
 	
     OrderResponse deleteOrder(Long id);                          
 }

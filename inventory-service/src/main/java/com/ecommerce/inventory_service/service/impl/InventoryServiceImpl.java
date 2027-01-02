@@ -1,11 +1,5 @@
 package com.ecommerce.inventory_service.service.impl;
 
-import java.util.List;
-
-import org.springframework.cloud.context.config.annotation.RefreshScope;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import com.ecommerce.inventory_service.dto.InventoryRequest;
 import com.ecommerce.inventory_service.dto.InventoryResponse;
 import com.ecommerce.inventory_service.exception.ResourceNotFoundException;
@@ -13,9 +7,13 @@ import com.ecommerce.inventory_service.mapper.InventoryMapper;
 import com.ecommerce.inventory_service.model.Inventory;
 import com.ecommerce.inventory_service.repository.InventoryRepository;
 import com.ecommerce.inventory_service.service.InventoryService;
-
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
 
 @Slf4j
 @Service

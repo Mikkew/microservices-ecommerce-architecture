@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <meta name="supported-color-schemes" content="light">
+  <meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
+  <title>Tu orden fue cancelada</title>
+</head>
+<body style="margin:0; padding:0; background-color:#F3F4F6; -webkit-text-size-adjust:100%; -ms-text-size-adjust:100%;">
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F3F4F6" style="width:100%; background-color:#F3F4F6;">
+    <tr>
+      <td align="center" style="padding:32px 12px;">
+
+        <!--[if mso]><table role="presentation" width="520" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%; max-width:520px; margin:0 auto;">
+
+          <!-- Encabezado -->
+          <tr>
+            <td align="center" style="padding:0 24px 24px 24px; font-family:Arial, Helvetica, sans-serif; font-size:22px; line-height:30px; font-weight:bold; color:#2563EB; text-align:center;">Ecommerce</td>
+          </tr>
+
+          <!-- Tarjeta -->
+          <tr>
+            <td bgcolor="#FFFFFF" style="background-color:#FFFFFF; border-radius:4px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;">
+
+                <!-- Aviso y número de orden -->
+                <tr>
+                  <td align="center" style="padding:40px 16px 40px 16px; text-align:center;">
+                    <h1 style="margin:0; font-family:Arial, Helvetica, sans-serif; font-size:24px; line-height:32px; font-weight:bold; color:#B91C1C;">Tu orden fue cancelada</h1>
+                    <p style="margin:24px 0 0 0; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:20px; color:#4B5563;">Número de orden</p>
+                    <p style="margin:4px 0 0 0; font-family:Arial, Helvetica, sans-serif; font-size:20px; line-height:28px; font-weight:bold; color:#111827; word-break:break-word;">{{orderNumber}}</p>
+                  </td>
+                </tr>
+
+                <!-- Motivo -->
+                <tr>
+                  <td align="center" bgcolor="#B91C1C" style="background-color:#B91C1C; border-radius:0 0 4px 4px; padding:20px 16px 24px 16px; text-align:center;">
+                    <p style="margin:0; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:20px; color:#FFFFFF;">Motivo de la cancelación</p>
+                    <p style="margin:4px 0 0 0; font-family:Arial, Helvetica, sans-serif; font-size:18px; line-height:26px; font-weight:bold; color:#FFFFFF; word-break:break-word;">{{reason}}</p>
+                  </td>
+                </tr>
+
+              </table>
+            </td>
+          </tr>
+
+          <!-- Pie -->
+          <tr>
+            <td align="center" style="padding:24px 24px 0 24px; font-family:Arial, Helvetica, sans-serif; font-size:13px; line-height:20px; color:#4B5563; text-align:center; word-break:break-word;">
+              Este es un correo automático enviado a {{email}}. Por favor, no respondas a este mensaje.
+            </td>
+          </tr>
+
+        </table>
+        <!--[if mso]></td></tr></table><![endif]-->
+
+      </td>
+    </tr>
+  </table>
+
+</body>
+</html>

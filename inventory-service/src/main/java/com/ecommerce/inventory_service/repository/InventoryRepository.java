@@ -1,10 +1,9 @@
 package com.ecommerce.inventory_service.repository;
 
-import java.util.Optional;
-
+import com.ecommerce.inventory_service.model.Inventory;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-import com.ecommerce.inventory_service.model.Inventory;
+import java.util.Optional;
 
 public interface InventoryRepository extends JpaRepository<Inventory, Long>{
 	
