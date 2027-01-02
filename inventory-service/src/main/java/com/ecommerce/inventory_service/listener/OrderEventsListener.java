@@ -1,15 +1,13 @@
 package com.ecommerce.inventory_service.listener;
 
-import org.springframework.amqp.rabbit.annotation.RabbitListener;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
-import org.springframework.stereotype.Component;
-
 import com.ecommerce.inventory_service.event.OrderCancelledEvent;
 import com.ecommerce.inventory_service.event.OrderPlacedEvent;
 import com.ecommerce.inventory_service.service.InventoryService;
-
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.amqp.rabbit.annotation.RabbitListener;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.stereotype.Component;
 
 import static com.ecommerce.inventory_service.config.RabbitMQConfig.EXCHANGE_NAME;
 
@@ -37,9 +35,9 @@ public class OrderEventsListener {
 			event.items().forEach(item -> inventoryService.reduceStock(item.sku(), item.quantity()));
 			
 			rabbitTemplate.convertAndSend(EXCHANGE_NAME, "order.confirmed", event);
-		
-			
+
 			log.info("Stock descontado para Orden número: {}", event.orderNumber());
+
 		} catch (Exception ex) {
 			log.error("Error inesperado: {}", ex.getMessage());
 			cancelOrder(event, "Error técnico en el procesamiento de invenatario");
@@ -54,7 +52,7 @@ public class OrderEventsListener {
 				.reason(reason)
 				.build();
 		
-		rabbitTemplate.convertAndSend(EXCHANGE_NAME, cancelledEvent);
+		rabbitTemplate.convertAndSend(EXCHANGE_NAME, "order.cancelled", cancelledEvent);
 	}
 
 }

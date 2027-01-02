@@ -1,13 +1,16 @@
 package com.ecommerce.notification_service.config;
 
-import org.springframework.amqp.core.Binding;
-import org.springframework.amqp.core.BindingBuilder;
-import org.springframework.amqp.core.Queue;
-import org.springframework.amqp.core.TopicExchange;
+import com.ecommerce.notification_service.event.OrderCancelledEvent;
+import com.ecommerce.notification_service.event.OrderConfirmedEvent;
+import org.springframework.amqp.core.*;
+import org.springframework.amqp.support.converter.DefaultClassMapper;
 import org.springframework.amqp.support.converter.JacksonJsonMessageConverter;
 import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+
+import java.util.HashMap;
+import java.util.Map;
 
 @Configuration
 public class RabbitMQConfig {
@@ -15,18 +18,58 @@ public class RabbitMQConfig {
 	public static final String EXCHANGE_NAME = "order-events";
 
 	@Bean
-	public MessageConverter messageConvert() {
-		return new JacksonJsonMessageConverter();
-	}
+    public MessageConverter messageConverter() {
+        // Usamos la versión moderna de Jackson para Spring Boot 4
+        JacksonJsonMessageConverter converter = new JacksonJsonMessageConverter();
+        DefaultClassMapper classMapper = new DefaultClassMapper();
+
+        // Permitimos que confíe en nuestros paquetes de eventos
+        classMapper.setTrustedPackages("*");
+
+        // MAPEAREMOS LAS IDENTIDADES:
+        // "Nombre de clase que viene del emisor" -> "Clase local que la recibe"
+        Map<String, Class<?>> idClassMapping = new HashMap<>();
+
+        // Si viene un 'OrderPlacedEvent' desde Inventario, lo tratamos como 'OrderConfirmedEvent' local
+        idClassMapping.put("com.ecommerce.inventory_service.event.OrderPlacedEvent", OrderConfirmedEvent.class);
+
+        // Si viene una cancelación, la mapeamos a nuestra clase local de cancelación
+        idClassMapping.put("com.ecommerce.inventory_service.event.OrderCancelledEvent", OrderCancelledEvent.class);
+
+        classMapper.setIdClassMapping(idClassMapping);
+        converter.setClassMapper(classMapper);
+
+        return converter;
+    }
 	
 	@Bean
 	public Queue notificationQueue() {
-		return new Queue("notification-queue", true);
+		return QueueBuilder.durable("notification-queue")
+				.withArgument("x-dead-letter-exchange", "notification-dlx")
+				.withArgument("x-dead-letter-routing-key", "notificacion.dead")
+				.build();
 	}
 	
 	@Bean
 	public TopicExchange orderEventsExchange() {
 		return new TopicExchange(EXCHANGE_NAME);
+	}
+
+	@Bean
+	public DirectExchange deadLetterExchange() {
+		return new DirectExchange("notification-dlx");
+	}
+
+	@Bean
+	public Queue deadLetterQueue() {
+		return new Queue("notification-dlq", true);
+	}
+
+	@Bean
+	public Binding deadLetterBinding(Queue deadLetterQueue, DirectExchange deadLetterExchange) {
+		return BindingBuilder.bind(deadLetterQueue)
+				.to(deadLetterExchange)
+				.with("notificacion.dead");
 	}
 	
 	@Bean
@@ -34,5 +77,17 @@ public class RabbitMQConfig {
 		return BindingBuilder.bind(notificationQueue)
 				.to(orderEventsExchange)
 				.with("order.confirmed");
+	}
+
+	@Bean
+	public Queue notificationCancelledQueue() {
+		return new Queue("notification-cancelled-queue", true);
+	}
+
+	@Bean
+	public Binding cancelledBinding(Queue notificationCancelledQueue, TopicExchange orderEventsExchange) {
+		return BindingBuilder.bind(notificationCancelledQueue)
+				.to(orderEventsExchange)
+				.with("order.*");
 	}
 }
